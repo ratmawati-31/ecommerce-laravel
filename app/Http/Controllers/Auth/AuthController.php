@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use RealRashid\SweetAlert\Facades\Alert;
+use Illuminate\Support\Facades\Validator;
+use App\Models\User; // Mengimpor Model User untuk proses registrasi akun baru
+
+class AuthController extends Controller
+{
+    // === FUNGSI LOGIN ===
+    public function login(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|email:dns',
+            'password' => 'required|min:8|max:15',
+        ]);
+
+        if ($validator->fails()) {
+            Alert::error('Error', 'Pastikan semua email dan password terisi dengan benar!');
+            return redirect()->back();
+        }
+
+        if (Auth::guard('admin')->attempt(['email' => $request->email, 'password' => $request->password])) {
+            toast('Selamat datang admin!', 'success');
+            return redirect()->route('admin.dashboard');
+        } elseif (Auth::attempt(['email' => $request->email, 'password' => $request->password])) {
+            toast('Selamat datang!', 'success');
+            return redirect()->route('user.dashboard');
+        } else {
+            Alert::error('Login Gagal!', 'Email atau password tidak valid!');
+            return redirect()->back();
+        }
+    }
+
+    // === FUNGSI LOGOUT ADMIN & USER (Dari Kode Kamu Sebelumnya) ===
+    public function admin_logout() {
+        Auth::guard('admin')->logout();
+        toast('Berhasil logout!', 'success');
+        return redirect('/');
+    }
+
+    public function user_logout() {
+        Auth::logout();
+        toast('Berhasil logout!', 'success');
+        return redirect('/');
+    }
+
+    // (REGISTRASI AKUN) ===
+    
+    // Fungsi untuk menampilkan halaman register
+    public function register()
+    {
+        return view('register');
+    }
+
+    // Fungsi untuk memproses data pendaftaran akun baru
+    public function post_register(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required',
+            'email' => 'required|email:dns',
+            'password' => 'required|min:8|max:8', // Validasi panjang password sesuai modul
+        ]);
+
+        if ($validator->fails()) {
+            Alert::error('Gagal!', 'Pastikan semua terisi dengan benar!');
+            return redirect()->back();
+        }
+
+        // Membuat data user baru ke database
+        $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => bcrypt($request->password), // Enkripsi password sebelum disimpan
+            'point' => 10000, // Memberikan poin awal default sesuai modul 2
+        ]);
+
+        if ($user) {
+            Alert::success('Berhasil!', 'Akun baru berhasil dibuat, silahkan melakukan login!');
+            return redirect('/');
+        } else {
+            Alert::error('Gagal!', 'Akun gagal dibuat, silahkan coba lagi!');
+            return redirect()->back();
+        }
+    }
+}
